@@ -1,77 +1,34 @@
-from crewai import Agent, Crew, Process, Task
-from crewai.project import CrewBase, agent, crew, task
-from crewai_tools import SerperDevTool
-from langchain_community.tools.gmail.get_thread import GmailGetThread
-from langchain_community.tools.tavily_search import TavilySearchResults
-from langchain_openai import ChatOpenAI
-
-from email_auto_responder_flow.tools.create_draft import CreateDraftTool
-
+from crewai import Agent, Task, Crew
+from crewai.project import CrewBase, agent, task
+from src.email_auto_responder_flow.utils.custom_llm import get_openrouter_llm
 
 @CrewBase
-class EmailFilterCrew:
-    """Email Filter Crew"""
-
-    agents_config = "config/agents.yaml"
-    tasks_config = "config/tasks.yaml"
-    llm = ChatOpenAI(model="gpt-4o")
-
+class EmailFilterCrew():
+    """Email Filter crew"""
+    
     @agent
-    def email_filter_agent(self) -> Agent:
-        search_tool = SerperDevTool()
+    def email_filter_agent(self):
         return Agent(
-            config=self.agents_config["email_filter_agent"],
-            tools=[search_tool],
-            llm=self.llm,
-            verbose=True,
-            allow_delegation=True,
+            role="Email Filter Agent",
+            goal="Filter and categorize incoming emails based on their content and urgency",
+            backstory="You are an AI assistant specialized in email management. Your task is to analyze incoming emails, determine their priority, categorize them, and identify which ones require immediate responses vs which can wait.",
+            llm=get_openrouter_llm(),
+            verbose=True
         )
-
-    @agent
-    def email_action_agent(self) -> Agent:
-        gmail = GmailGetThread()
-        return Agent(
-            config=self.agents_config["email_action_agent"],
-            llm=self.llm,
-            verbose=True,
-            tools=[
-                GmailGetThread(api_resource=gmail.api_resource),
-                TavilySearchResults(),
-            ],
+    
+    @task
+    def filter_emails_task(self):
+        return Task(
+            description="Analyze the provided emails and categorize them based on content, urgency, and required response type. For each email, provide: 1. Priority level (high, medium, low) 2. Category (inquiry, follow-up, spam, etc.) 3. Whether it needs an immediate response 4. Suggested response approach",
+            expected_output="A categorized list of emails with priority levels and response recommendations",
+            agent=self.email_filter_agent(),
+            verbose=True
         )
-
-    @agent
-    def email_response_writer(self) -> Agent:
-        gmail = GmailGetThread()
-        return Agent(
-            config=self.agents_config["email_response_writer"],
-            llm=self.llm,
-            verbose=True,
-            tools=[
-                TavilySearchResults(),
-                GmailGetThread(api_resource=gmail.api_resource),
-                CreateDraftTool.create_draft,
-            ],
-        )
-
-    @task
-    def filter_emails_task(self) -> Task:
-        return Task(config=self.tasks_config["filter_emails"])
-
-    @task
-    def action_required_emails_task(self) -> Task:
-        return Task(config=self.tasks_config["action_required_emails"])
-
-    @task
-    def draft_responses_task(self) -> Task:
-        return Task(config=self.tasks_config["draft_responses"])
-
-    @crew
-    def crew(self) -> Crew:
-        """Creates the Email Filter Crew"""
+    
+    def crew(self):
+        """Creates the EmailFilter crew"""
         return Crew(
-            agents=self.agents,
-            tasks=self.tasks,
-            process=Process.sequential,
-            verbose=True,
+            agents=[self.email_filter_agent()],
+            tasks=[self.filter_emails_task()],
+            verbose=True
         )

@@ -5,7 +5,7 @@ from typing import List
 from langchain_community.agent_toolkits import GmailToolkit
 from langchain_community.tools.gmail.search import GmailSearch
 
-from email_auto_responder_flow.types import Email
+from src.email_auto_responder_flow.custom_types import Email
 
 
 def check_email(checked_emails_ids: set[str]) -> tuple[list[Email], set[str]]:

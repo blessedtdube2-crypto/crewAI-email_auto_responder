@@ -1,3 +1,17 @@
 .env
 __pycache__/
 credentials.json
+
+# Virtual environments
+py312_env/
+py313_env/
+myenv/
+
+# Backup files
+*.backup
+backup
+back_up
+*.bak
+
+# Test directories
+test_branch_check/
